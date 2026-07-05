@@ -17,7 +17,7 @@ if gemini_key:
     genai.configure(api_key=gemini_key)
 
 # Konfigurasi Groq API
-groq_key = os.getenv("GROQ_API_KEY")
+groq_key = os.environ.get("GROQ_API_KEY")
 if groq_key:
     groq_client = Groq(api_key=groq_key)
 
