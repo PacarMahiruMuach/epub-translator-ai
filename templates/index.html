@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arabic EPUB to Multilingual Text Processor</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Amiri:ital,wght@0,400;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
+
+        *, *::before, *::after { box-sizing: border-box; }
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; margin: 0; padding: 40px 20px; color: #1e293b; min-height: 100vh; display: flex; flex-direction: column; }
+        .container { max-width: 1200px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; flex: 1; }
+        .header { text-align: center; margin-bottom: 40px; }
+        .header h1 { font-size: 26px; font-weight: 700; color: #0f172a; margin: 0 0 10px 0; }
+        .header p { font-size: 15px; color: #64748b; margin: 0; }
+
+        /* Toolbar Upload */
+        .toolbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; background: #ffffff; padding: 16px 24px; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.03); border: 1px solid #f1f5f9; margin-bottom: 30px; }
+        .toolbar-left { display: flex; align-items: center; gap: 12px; }
+        .file-upload-wrapper { position: relative; }
+        .file-upload-input { position: absolute; left: 0; top: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+        .file-upload-label { display: inline-flex; align-items: center; gap: 8px; background: #f1f5f9; color: #475569; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; transition: all 0.2s ease; border: 1px solid #e2e8f0; }
+        .file-upload-input:hover + .file-upload-label { background: #e2e8f0; color: #1e293b; }
+        select { appearance: none; background-color: #ffffff; border: 1px solid #e2e8f0; padding: 10px 36px 10px 16px; border-radius: 8px; font-family: inherit; font-size: 14px; color: #334155; cursor: pointer; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%2364748b'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M19 9l-7 7-7-7'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 14px; }
+        select:focus { outline: none; border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+        .btn-primary { background-color: #4f46e5; color: #ffffff; border: none; padding: 10px 20px; border-radius: 8px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; }
+        .btn-primary:hover { background-color: #4338ca; box-shadow: 0 4px 12px rgba(79, 70, 229, 0.15); }
+        .btn-primary:disabled { background-color: #94a3b8; cursor: not-allowed; }
+
+        /* Workspace Panels */
+        .split-workspace { display: flex; gap: 24px; flex: 1; min-height: 450px; margin-bottom: 30px; }
+        .workspace-panel { flex: 1; display: flex; flex-direction: column; background: #ffffff; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.03); border: 1px solid #f1f5f9; overflow: hidden; }
+        .panel-title-bar { padding: 16px 24px; border-bottom: 1px solid #f1f5f9; font-size: 13px; font-weight: 600; text-transform: uppercase; color: #64748b; background-color: #fafafa; }
+        .panel-body { flex: 1; padding: 36px; overflow-y: auto; max-height: 50vh; }
+        .panel-body::-webkit-scrollbar { width: 6px; }
+        .panel-body::-webkit-scrollbar-track { background: transparent; }
+        .panel-body::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        
+        .panel-arabic { background-color: #fdfbf7; }
+        .arabic-text { font-family: 'Amiri', serif; font-size: 25px; line-height: 2.2; direction: rtl; text-align: right; color: #1e293b; }
+        
+        .panel-translation { background-color: #ffffff; position: relative; }
+        .translation-text { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px; line-height: 1.8; color: #334155; }
+        .translation-text h1 { font-size: 22px; color: #1e293b; border-bottom: 2px solid #e2e8f0; padding-bottom: 8px; margin-top: 0; font-weight: 700; }
+        .translation-text h2 { font-size: 18px; color: #4f46e5; margin-top: 20px; font-weight: 600; }
+        .translation-text strong { color: #0f172a; font-weight: 700; background-color: #f1f5f9; padding: 2px 6px; border-radius: 4px; }
+        
+        /* Tombol Download */
+        .download-btn { display: none; background-color: #10b981; color: white; text-align: center; padding: 12px; border-radius: 8px; cursor: pointer; font-weight: 600; border: none; width: 100%; margin-top: 20px; font-family: inherit; transition: background 0.2s; }
+        .download-btn:hover { background-color: #059669; }
+
+        /* Fitur Chatbot RAG */
+        .chat-container { background: #ffffff; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.03); border: 1px solid #f1f5f9; overflow: hidden; display: flex; flex-direction: column; height: 400px; }
+        .chat-title { padding: 16px 24px; font-weight: 600; color: #0f172a; background-color: #fafafa; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; gap: 8px; }
+        .chat-box { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 15px; background-color: #f8fafc; }
+        .chat-msg { max-width: 80%; padding: 12px 16px; border-radius: 12px; font-size: 14px; line-height: 1.6; }
+        .msg-user { background-color: #4f46e5; color: white; align-self: flex-end; border-bottom-right-radius: 4px; }
+        .msg-ai { background-color: #ffffff; color: #1e293b; align-self: flex-start; border-bottom-left-radius: 4px; border: 1px solid #e2e8f0; }
+        .msg-ai strong { color: #4f46e5; }
+        .chat-input-area { padding: 16px 20px; background: #ffffff; border-top: 1px solid #f1f5f9; display: flex; gap: 12px; }
+        .chat-input-area input { flex: 1; padding: 12px 16px; border-radius: 8px; border: 1px solid #cbd5e1; font-family: inherit; font-size: 14px; }
+        .chat-input-area input:focus { outline: none; border-color: #4f46e5; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <h1>Arabic EPUB Multilingual Processor</h1>
+            <p>Platform Ekstraksi, Translasi, dan AI Asisten Buku</p>
+        </div>
+
+        <div class="toolbar">
+            <div class="toolbar-left">
+                <div class="file-upload-wrapper">
+                    <input type="file" id="epubFile" class="file-upload-input" accept=".epub">
+                    <div class="file-upload-label">
+                        <span id="fileNameDisplay">📁 Pilih File EPUB</span>
+                    </div>
+                </div>
+                
+                <select id="targetLanguage">
+                    <option value="id">Bahasa Indonesia</option>
+                    <option value="jv">Basa Jawa (Jawa)</option>
+                    <option value="su">Basa Sunda (Sunda)</option>
+                    <option value="ms">Bahasa Melayu (Malaysia)</option>
+                    <option value="tl">Tagalog (Filipina)</option>
+                    <option value="vi">Tiếng Việt (Vietnam)</option>
+                    <option value="th">ไทย (Thailand)</option>
+                    
+                    <option value="en">English (Inggris)</option>
+                    <option value="ar">العربية (Arab)</option>
+                    <option value="ja">日本語 (Jepang)</option>
+                    <option value="ko">한국어 (Korea)</option>
+                    <option value="zh">中文 (Mandarin)</option>
+                    <option value="hi">हिन्दी (Hindi)</option>
+                    <option value="bn">বাংলা (Bengali)</option>
+                    <option value="ur">اردو (Urdu)</option>
+                    <option value="fa">فارسی (Persia)</option>
+                    
+                    <option value="es">Español (Spanyol)</option>
+                    <option value="fr">Français (Prancis)</option>
+                    <option value="de">Deutsch (Jerman)</option>
+                    <option value="it">Italiano (Italia)</option>
+                    <option value="pt">Português (Portugis)</option>
+                    <option value="nl">Nederlands (Belanda)</option>
+                    <option value="ru">Русский (Rusia)</option>
+                    <option value="uk">Українська (Ukraina)</option>
+                    <option value="pl">Polski (Polandia)</option>
+                    <option value="el">Ελληνικά (Yunani)</option>
+                    <option value="sv">Svenska (Swedia)</option>
+                    <option value="tr">Türkçe (Turki)</option>
+                    <option value="he">עברית (Ibrani)</option>
+                    <option value="sw">Kiswahili (Swahili)</option>
+                </select>
+            </div>
+            <div class="mb-3">
+    <label for="model_choice" class="form-label">Pilih Model AI:</label>
+    <select name="model_choice" id="model_choice" class="form-control">
+        <option value="gemini">Google Gemini (Flash)</option>
+        <option value="groq">Groq AI (Llama 3.3 70B)</option>
+    </select>
+</div>
+            <button class="btn-primary" id="processBtn">Mulai Proses</button>
+        </div>
+
+        <div class="split-workspace">
+            <div class="workspace-panel">
+                <div class="panel-title-bar">Teks Asli</div>
+                <div class="panel-body panel-arabic">
+                    <div class="arabic-text" id="arabicText">
+                        Upload buku EPUB 
+                    </div>
+                </div>
+            </div>
+
+            <div class="workspace-panel">
+                <div class="panel-title-bar">Hasil Terjemahan</div>
+                <div class="panel-body panel-translation">
+                    <div class="translation-text" id="translatedText">
+                        Hasil terjemahan akan muncul di sini...
+                    </div>
+                    <button id="downloadBtn" class="download-btn">Download File Terjemahan (.txt)</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="chat-container">
+            <div class="chat-title">🤖 AI Book Assistant (Chatbot)</div>
+            <div class="chat-box" id="chatBox">
+                <div class="chat-msg msg-ai">Halo! Saya asisten AI. Silakan proses buku EPUB di atas terlebih dahulu, setelah itu kamu bisa bertanya apa saja tentang isi buku tersebut kepada saya.</div>
+            </div>
+            <div class="chat-input-area">
+                <input type="text" id="chatInput" placeholder="Tanya sesuatu tentang isi buku ini..." autocomplete="off">
+                <button class="btn-primary" id="sendChatBtn">Kirim</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Variabel UI
+        const fileInput = document.getElementById('epubFile');
+        const fileNameDisplay = document.getElementById('fileNameDisplay');
+        const processBtn = document.getElementById('processBtn');
+        const arabicTextPanel = document.getElementById('arabicText');
+        const translatedTextPanel = document.getElementById('translatedText');
+        const downloadBtn = document.getElementById('downloadBtn');
+        
+        const chatBox = document.getElementById('chatBox');
+        const chatInput = document.getElementById('chatInput');
+        const sendChatBtn = document.getElementById('sendChatBtn');
+
+        let rawTranslatedText = ""; // Simpan teks mentah untuk di-download
+
+        // 1. Update nama file saat dipilih
+        fileInput.addEventListener('change', function(e) {
+            if(e.target.files.length > 0) {
+                fileNameDisplay.innerHTML = `📄 ${e.target.files[0].name}`;
+                fileNameDisplay.style.color = '#4f46e5'; 
+            }
+        });
+
+        // 2. Logika Proses Terjemahan
+        processBtn.addEventListener('click', async () => {
+            if (fileInput.files.length === 0) { alert('Silakan pilih file EPUB!'); return; }
+
+            const formData = new FormData();
+            formData.append('file', fileInput.files[0]);
+            formData.append('target_language', document.getElementById('targetLanguage').value);
+
+            processBtn.disabled = true; processBtn.innerText = "Menerjemahkan...";
+            downloadBtn.style.display = 'none';
+            arabicTextPanel.innerHTML = "⏳ Mengekstrak teks...";
+            translatedTextPanel.innerHTML = "⏳ Menghubungkan ke AI...";
+
+            try {
+                const response = await fetch('/process', { method: 'POST', body: formData });
+                const result = await response.json();
+                
+                if (result.success) {
+                    arabicTextPanel.innerText = result.arabic_text;
+                    translatedTextPanel.innerHTML = marked.parse(result.translated_text);
+                    
+                    // Siapkan untuk download
+                    rawTranslatedText = result.translated_text;
+                    downloadBtn.style.display = 'block';
+
+                    // Beritahu Chatbot
+                    appendChat('ai', 'kamu bisa bertanya apa saja tentang isi buku ini.');
+                } else {
+                    alert(result.error);
+                }
+            } catch (error) { alert('Koneksi Error.'); } 
+            finally { processBtn.disabled = false; processBtn.innerText = "Mulai Proses AI"; }
+        });
+
+        // 3. Logika Download Tombol
+        downloadBtn.addEventListener('click', () => {
+            const blob = new Blob([rawTranslatedText], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = 'Terjemahan_Buku.txt';
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        });
+
+        // 4. Logika Chatbot RAG
+        function appendChat(sender, text) {
+            const div = document.createElement('div');
+            div.className = `chat-msg ${sender === 'user' ? 'msg-user' : 'msg-ai'}`;
+            // Jika pesan AI, gunakan Marked JS agar rapi. Jika User, teks biasa.
+            div.innerHTML = sender === 'ai' ? marked.parse(text) : text;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        async function sendChatMessage() {
+            const msg = chatInput.value.trim();
+            if (!msg) return;
+
+            appendChat('user', msg);
+            chatInput.value = '';
+            sendChatBtn.disabled = true;
+
+            const loadingId = "loading-" + Date.now();
+            const divLoading = document.createElement('div');
+            divLoading.className = 'chat-msg msg-ai';
+            divLoading.id = loadingId;
+            divLoading.innerText = 'mencari jawaban... ⏳';
+            chatBox.appendChild(divLoading);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: msg })
+                });
+                const result = await response.json();
+                document.getElementById(loadingId).remove();
+                
+                if (result.success) {
+                    appendChat('ai', result.response);
+                } else {
+                    appendChat('ai', '❌ Error: ' + result.error);
+                }
+            } catch (e) {
+                document.getElementById(loadingId).remove();
+                appendChat('ai', '❌ Gagal terhubung ke server.');
+            } finally {
+                sendChatBtn.disabled = false;
+                chatInput.focus();
+            }
+        }
+
+        sendChatBtn.addEventListener('click', sendChatMessage);
+        chatInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendChatMessage();
+        });
+    </script>
+</body>
+</html>
